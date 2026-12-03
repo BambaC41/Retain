@@ -1,0 +1,10 @@
+{
+  "protected": ["**/.git/**", "**/*.keep", "releases/**"],
+  "rules": [
+    { "name": "logs-anciens", "match": "logs/**/*.log*", "older_than_days": 14 },
+    { "name": "rapports", "match": "reports/*.json", "older_than_days": 90 }
+  ],
+  "big_file_mb": 500,
+  "top_n": 20,
+  "disk_alert_percent": 85
+}
