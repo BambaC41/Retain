@@ -1,0 +1,44 @@
+{
+  "tool": "retain",
+  "root": "sandbox",
+  "mode": "dry-run",
+  "disk": {
+    "total_gb": 475.8,
+    "used_gb": 203.7,
+    "used_percent": 42.8,
+    "alert": false
+  },
+  "usage_by_dir": [
+    {
+      "path": "logs",
+      "size_mb": 0
+    },
+    {
+      "path": "reports",
+      "size_mb": 0
+    },
+    {
+      "path": "releases",
+      "size_mb": 0
+    }
+  ],
+  "big_files": [],
+  "candidates": [
+    {
+      "path": "logs/app.log.1",
+      "rule": "logs-anciens",
+      "size_mb": 0,
+      "age_days": 21
+    },
+    {
+      "path": "reports/old-report.json",
+      "rule": "rapports",
+      "size_mb": 0,
+      "age_days": 120
+    }
+  ],
+  "reclaimable_mb": 0,
+  "applied": [],
+  "errors": [],
+  "exit_code": 0
+}
