@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Installer les dependances
+        run: pip install -r requirements.txt
+
+      - name: Verifier que l'aide s'affiche
+        run: python retain.py --help
+
+      - name: Generer le bac a sable
+        run: python make_tree.py sandbox --seed 7
+
+      - name: Creer les politiques de test (seuils 100 et 1)
+        run: |
+          python -c "
+          import json
+          with open('config.example.json', encoding='utf-8') as f:
+              policy = json.load(f)
+          policy['disk_alert_percent'] = 100
+          with open('policy-seuil-100.json', 'w', encoding='utf-8') as f:
+              json.dump(policy, f)
+          policy['disk_alert_percent'] = 1
+          with open('policy-seuil-1.json', 'w', encoding='utf-8') as f:
+              json.dump(policy, f)
+          "
+
+      - name: Seuil a 100 pour cent, code 0 attendu
+        run: |
+          code=0
+          python retain.py sandbox --policy policy-seuil-100.json || code=$?
+          test "$code" -eq 0
+
+      - name: Seuil a 1 pour cent, code 1 attendu
+        run: |
+          code=0
+          python retain.py sandbox --policy policy-seuil-1.json || code=$?
+          test "$code" -eq 1
+
+      - name: La simulation n'a rien supprime
+        run: |
+          test -f sandbox/logs/app.log.1
+          test -f sandbox/reports/old-report.json
+
+      - name: Racine interdite, code 2 attendu
+        run: |
+          code=0
+          python retain.py / --policy policy-seuil-100.json || code=$?
+          test "$code" -eq 2
+
+      - name: Appliquer les suppressions
+        run: |
+          code=0
+          python retain.py sandbox --policy policy-seuil-100.json --apply --yes --format json --output report.json || code=$?
+          test "$code" -eq 0
+
+      - name: Les anciens fichiers ont disparu
+        run: |
+          test ! -f sandbox/logs/app.log.1
+          test ! -f sandbox/reports/old-report.json
+
+      - name: Le fichier protege existe toujours
+        run: test -f sandbox/releases/v1.0/app.tar.gz
+
+      - name: Le lien symbolique et sa cible existent toujours
+        run: |
+          test -L sandbox/logs/old.log
+          test -f sandbox-outside/outside.log
+
+      - name: Garder le rapport en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-retain
+          path: report.json
