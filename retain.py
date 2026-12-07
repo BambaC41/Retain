@@ -8,6 +8,7 @@ Usage :
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -175,6 +176,7 @@ def scanner(root, policy):
     gros_fichiers = []
     candidats = []
     erreurs = []
+    fichiers_par_taille = {}
 
     proteges = policy.get("protected", [])
     regles = policy.get("rules", [])
@@ -200,6 +202,10 @@ def scanner(root, policy):
                 continue
 
             taille_octets = info.st_size
+
+            fichiers_par_taille[taille_octets] = fichiers_par_taille.get(taille_octets, []) + [
+                {"path": chemin_relatif.as_posix(), "chemin_absolu": chemin}
+            ]
 
             if len(chemin_relatif.parts) > 1:
                 dossier_niveau_1 = chemin_relatif.parts[0]
@@ -242,12 +248,47 @@ def scanner(root, policy):
         for nom, taille in sorted(usage_par_dossier.items(), key=lambda kv: kv[1], reverse=True)
     ]
 
+    doublons = detecter_doublons(fichiers_par_taille)
+
     return {
         "usage_by_dir": usage_liste,
         "big_files": gros_fichiers,
         "candidates": candidats,
+        "duplicates": doublons,
         "errors": erreurs,
     }
+
+
+def detecter_doublons(fichiers_par_taille):
+    """
+    Regroupe les fichiers de meme taille, puis par empreinte SHA-256, pour
+    signaler les doublons dans le rapport.
+
+    Uniquement informatif : aucune suppression n'est jamais decidee a
+    partir de ce resultat.
+    """
+    doublons = []
+
+    for taille, fichiers in fichiers_par_taille.items():
+        if len(fichiers) < 2:
+            continue
+
+        par_empreinte = {}
+        for fichier in fichiers:
+            empreinte = hashlib.sha256(fichier["chemin_absolu"].read_bytes()).hexdigest()
+            par_empreinte[empreinte] = par_empreinte.get(empreinte, []) + [fichier["path"]]
+
+        for empreinte, chemins in par_empreinte.items():
+            if len(chemins) > 1:
+                doublons.append(
+                    {
+                        "sha256": empreinte,
+                        "size_mb": round(taille / UN_MO_EN_OCTETS),
+                        "paths": chemins,
+                    }
+                )
+
+    return doublons
 
 
 def mesurer_disque(root):
@@ -352,6 +393,7 @@ def construire_rapport(
         "disk": {**disque, "alert": alerte},
         "usage_by_dir": scan["usage_by_dir"],
         "big_files": scan["big_files"],
+        "duplicates": scan["duplicates"],
         "candidates": candidats_sans_chemin_absolu,
         "reclaimable_mb": reclaimable_mb,
         "applied": appliques,
@@ -377,6 +419,12 @@ def formater_texte(rapport):
         lignes.append("gros fichiers :")
         for f in rapport["big_files"]:
             lignes.append(f"  {f['path']} : {f['size_mb']} Mo")
+
+    if rapport["duplicates"]:
+        lignes.append("")
+        lignes.append("doublons detectes (meme contenu, SHA-256) :")
+        for d in rapport["duplicates"]:
+            lignes.append(f"  {', '.join(d['paths'])} ({d['size_mb']} Mo)")
 
     lignes.append("")
     lignes.append(

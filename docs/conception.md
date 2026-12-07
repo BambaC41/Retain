@@ -81,6 +81,7 @@ politique chargée). `big_file_mb`, `top_n` et `disk_alert_percent` sont
   "disk": { "total_gb": 100.0, "used_gb": 42.8, "used_percent": 42.8, "alert": false },
   "usage_by_dir": [ { "path": "logs", "size_mb": 0 } ],
   "big_files": [],
+  "duplicates": [ { "sha256": "e3e4...a11b", "size_mb": 0, "paths": ["doublon-a.txt", "doublon-b.txt"] } ],
   "candidates": [ { "path": "logs/app.log.1", "rule": "logs-anciens", "size_mb": 0, "age_days": 21 } ],
   "reclaimable_mb": 0,
   "applied": [],
@@ -137,3 +138,8 @@ nature de l'échec sans jamais risquer de divulguer l'URL.
   manuellement sous Windows (mode développeur non activé sur le poste de
   développement) ; il est vérifié par la pipeline CI, qui tourne sous
   Linux où les liens symboliques se créent sans droits particuliers.
+- La détection de doublons (`detecter_doublons`) regroupe d'abord les
+  fichiers par taille, pour ne lire et hacher (SHA-256) que les fichiers
+  qui partagent déjà une taille avec au moins un autre. Chaque fichier
+  concerné est néanmoins lu en entier en mémoire (`read_bytes`) : adapté
+  aux données de ce projet, mais pas à d'énormes fichiers.

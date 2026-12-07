@@ -15,7 +15,10 @@ Cree une arborescence avec :
   toujours verifie avant les regles ;
 - un lien symbolique logs/old.log qui pointe vers un fichier HORS du bac a
   sable (dossier frere "sandbox-outside") : son nom correspond a la regle
-  "logs-anciens", mais retain.py ne doit jamais le suivre ni le supprimer.
+  "logs-anciens", mais retain.py ne doit jamais le suivre ni le supprimer ;
+- deux fichiers de meme contenu a la racine du bac a sable, pour tester la
+  detection de doublons (aucune regle ni dossier ne les cible, pour ne pas
+  changer les candidats a la suppression deja documentes dans le README).
 
 Le generateur est necessaire car git ne conserve pas les dates de
 modification (mtime) : sans lui, impossible de tester la regle
@@ -115,6 +118,10 @@ def main():
         age_jours=30,
     )
     creer_lien_symbolique(racine / "logs" / "old.log", cible.resolve())
+
+    contenu_duplique = "fichier duplique pour tester la detection de doublons\n"
+    ecrire_fichier_date(racine / "doublon-a.txt", contenu_duplique, age_jours=1)
+    ecrire_fichier_date(racine / "doublon-b.txt", contenu_duplique, age_jours=1)
 
     print(f"bac a sable genere dans {racine} (seed={args.seed})")
 

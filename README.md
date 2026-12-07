@@ -33,17 +33,25 @@ python retain.py sandbox --policy config.example.json
 ```
 INFO: racine OK
 retain - racine : sandbox (dry-run)
-disque : 42.8 % utilise
+disque : 70.9 % utilise
 
 espace par dossier :
   logs : 0 Mo
   reports : 0 Mo
   releases : 0 Mo
 
+doublons detectes (meme contenu, SHA-256) :
+  doublon-b.txt, doublon-a.txt (0 Mo)
+
 candidats a la suppression : 2 (0 Mo recuperables)
-  logs/app.log.1 (regle logs-anciens, 21 j, 0 Mo)
   reports/old-report.json (regle rapports, 120 j, 0 Mo)
+  logs/app.log.1 (regle logs-anciens, 21 j, 0 Mo)
 ```
+
+Le bac à sable contient aussi deux fichiers de même contenu à sa racine
+(`doublon-a.txt`, `doublon-b.txt`), pour montrer la détection de doublons
+par empreinte SHA-256 : purement informatif, jamais de suppression
+automatique à partir de ce résultat.
 
 Pour nettoyer réellement (toujours sur le bac à sable, jamais ailleurs) :
 
@@ -79,8 +87,11 @@ dans `python retain.py --help`.
 - Les dossiers symboliques ne sont pas gérés spécifiquement au-delà du
   comportement par défaut de `Path.walk()` (qui ne les suit pas) ; seuls les
   fichiers symboliques sont explicitement vérifiés.
-- Pas d'implémentation des extensions du sujet (`keep_last`, action
-  `archive`, règle `"directories": true`, détection de doublons).
+- Pas d'implémentation des extensions `keep_last`, action `archive` et
+  règle `"directories": true` du sujet. La détection de doublons est
+  implémentée (voir ci-dessus) ; elle lit chaque fichier en entier
+  (`read_bytes`) pour calculer son empreinte SHA-256, ce qui convient aux
+  tailles de ce projet mais ne serait pas adapté à d'énormes fichiers.
 - Sous Windows, la création de lien symbolique (dans `make_tree.py`)
   demande le mode développeur ou les droits administrateur ; son
   comportement est vérifié par la pipeline CI, qui tourne sous Linux.
