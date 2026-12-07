@@ -114,7 +114,7 @@ def main():
         "fichier hors du bac a sable : ne doit jamais disparaitre\n",
         age_jours=30,
     )
-    creer_lien_symbolique(racine / "logs" / "old.log", cible)
+    creer_lien_symbolique(racine / "logs" / "old.log", cible.resolve())
 
     print(f"bac a sable genere dans {racine} (seed={args.seed})")
 
