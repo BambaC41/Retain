@@ -22,12 +22,13 @@ Cree une arborescence avec :
 
 Le generateur est necessaire car git ne conserve pas les dates de
 modification (mtime) : sans lui, impossible de tester la regle
-"older_than_days" de maniere fiable et reproductible (d'ou --seed).
+"older_than_days" de maniere fiable et reproductible. Les ages generes
+sont fixes (pas tires au hasard) ; --seed est conserve pour que la
+commande corresponde a celle attendue par le sujet et la CI.
 """
 
 import argparse
 import os
-import random
 import sys
 import time
 from pathlib import Path
@@ -78,11 +79,9 @@ def main():
         "--seed",
         type=int,
         default=7,
-        help="graine aleatoire, pour regenerer exactement le meme bac a sable",
+        help="sans effet sur le contenu genere (fixe) ; conserve pour la commande attendue par le sujet et la CI",
     )
     args = parser.parse_args()
-
-    random.seed(args.seed)
 
     racine = Path(args.racine)
     dossier_exterieur = racine.parent / "sandbox-outside"

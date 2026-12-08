@@ -129,8 +129,10 @@ def load_policy(path):
     """
     Charge et valide la politique de retention.
 
-    Sort en code 2 si le fichier est illisible ou mal forme, ou si une regle
-    n'a pas de champ 'match' (politique invalide, cf. cahier des charges).
+    Sort en code 2 si le fichier est illisible ou mal forme, si une regle
+    n'a pas de champ 'match' (politique invalide, cf. cahier des charges),
+    ou si older_than_days / disk_alert_percent ne sont pas des nombres (ils
+    servent ensuite dans des comparaisons numeriques).
     Les champs optionnels manquants sont lus avec .get(cle, defaut) la ou ils
     servent, avec les valeurs par defaut de l'exemple du sujet.
     """
@@ -145,6 +147,13 @@ def load_policy(path):
         if "match" not in regle:
             log.error("politique invalide : une regle n'a pas de champ 'match'")
             sys.exit(2)
+        if "older_than_days" in regle and not isinstance(regle["older_than_days"], (int, float)):
+            log.error("politique invalide : older_than_days doit etre un nombre")
+            sys.exit(2)
+
+    if "disk_alert_percent" in policy and not isinstance(policy["disk_alert_percent"], (int, float)):
+        log.error("politique invalide : disk_alert_percent doit etre un nombre")
+        sys.exit(2)
 
     return policy
 
@@ -248,7 +257,7 @@ def scanner(root, policy):
         for nom, taille in sorted(usage_par_dossier.items(), key=lambda kv: kv[1], reverse=True)
     ]
 
-    doublons = detecter_doublons(fichiers_par_taille)
+    doublons = detecter_doublons(fichiers_par_taille, erreurs)
 
     return {
         "usage_by_dir": usage_liste,
@@ -259,13 +268,14 @@ def scanner(root, policy):
     }
 
 
-def detecter_doublons(fichiers_par_taille):
+def detecter_doublons(fichiers_par_taille, erreurs):
     """
     Regroupe les fichiers de meme taille, puis par empreinte SHA-256, pour
     signaler les doublons dans le rapport.
 
     Uniquement informatif : aucune suppression n'est jamais decidee a
-    partir de ce resultat.
+    partir de ce resultat. Un fichier illisible au moment du hachage est
+    logue et ajoute a erreurs, sans arreter la detection pour les autres.
     """
     doublons = []
 
@@ -275,7 +285,14 @@ def detecter_doublons(fichiers_par_taille):
 
         par_empreinte = {}
         for fichier in fichiers:
-            empreinte = hashlib.sha256(fichier["chemin_absolu"].read_bytes()).hexdigest()
+            try:
+                contenu = fichier["chemin_absolu"].read_bytes()
+            except OSError as e:
+                log.warning("fichier illisible : %s (%s)", fichier["path"], e)
+                erreurs.append({"path": fichier["path"], "error": type(e).__name__})
+                continue
+
+            empreinte = hashlib.sha256(contenu).hexdigest()
             par_empreinte[empreinte] = par_empreinte.get(empreinte, []) + [fichier["path"]]
 
         for empreinte, chemins in par_empreinte.items():
@@ -452,14 +469,24 @@ def formater_texte(rapport):
 
 
 def ecrire_rapport(rapport, format_rapport, output):
-    """Ecrit le rapport sur stdout, ou dans --output si fourni. Jamais de print pour les logs."""
+    """
+    Ecrit le rapport sur stdout, ou dans --output si fourni. Jamais de print
+    pour les logs.
+
+    Sort en code 2 si --output est injoignable (dossier inexistant, droits
+    refuses), comme les autres arguments invalides.
+    """
     if format_rapport == "json":
         texte = json.dumps(rapport, indent=2, ensure_ascii=False)
     else:
         texte = formater_texte(rapport)
 
     if output:
-        Path(output).write_text(texte + "\n", encoding="utf-8")
+        try:
+            Path(output).write_text(texte + "\n", encoding="utf-8")
+        except OSError as e:
+            log.error("rapport injoignable (%s) : %s", output, e)
+            sys.exit(2)
     else:
         print(texte)
 

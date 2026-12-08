@@ -124,7 +124,8 @@ nature de l'échec sans jamais risquer de divulguer l'URL.
 
 - Pas d'implémentation des extensions du sujet par ordre de priorité
   (`keep_last`, action `archive`, règle `"directories": true` avec
-  `shutil.rmtree`, détection de doublons par hachage).
+  `shutil.rmtree`). La détection de doublons, elle, est implémentée (voir
+  la puce dédiée plus bas).
 - Le remplissage du disque est mesuré une seule fois, en début de run ; il
   n'est pas remesuré après les suppressions dans le même run.
 - `size_mb` est arrondi à l'entier le plus proche : sur des fichiers de
